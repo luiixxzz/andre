@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Gestión - Puerto Ayacucho</title>
+<style>
+  :root {
+    --bg: #0c0c0e; --surface: #151518; --surface-hover: #1e1e22; --surface-elevated: #24242a;
+    --border: #2a2a32; --border-hover: #3a3a44;
+    --text-primary: #f0f0f5; --text-secondary: #a8a8b8; --text-muted: #6e6e80;
+    --accent: #3b82f6; --accent-hover: #2563eb;
+    --positive: #22c55e; --danger: #ef4444; --warning: #f59e0b;
+    --purple: #a855f7; --cyan: #06b6d4; --teal: #14b8a6;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "SF Mono", "Fira Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+    line-height: 1.5;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  .main-header {
+    text-align: center;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .main-header h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; margin-bottom: 6px; }
+  .main-header p { font-size: 13px; color: var(--text-muted); }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 500; padding: 4px 10px;
+    border-radius: 20px; background: rgba(34,197,94,0.1);
+    color: var(--positive); border: 1px solid rgba(34,197,94,0.2);
+    margin-top: 10px;
+  }
+  .live-badge.offline { background: rgba(239,68,68,0.1); color: var(--danger); border-color: rgba(239,68,68,0.2); }
+  .live-badge.manual { background: rgba(245,158,11,0.1); color: var(--warning); border-color: rgba(245,158,11,0.2); }
+  .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--positive); animation: pulse 2s infinite; }
+  .pulse.offline { background: var(--danger); animation: none; }
+  .pulse.manual { background: var(--warning); animation: none; }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.3; transform:scale(1.5); } }
+  .nav-tabs {
+    display: flex; gap: 4px; margin-bottom: 24px;
+    background: var(--surface); border-radius: 10px; padding: 4px;
+    overflow-x: auto;
+  }
+  .nav-tab {
+    flex: 1; min-width: 120px; padding: 10px 14px;
+    border: none; border-radius: 8px; background: transparent;
+    color: var(--text-secondary); font-size: 13px; font-weight: 500;
+    cursor: pointer; font-family: inherit; transition: all 0.2s; white-space: nowrap;
+  }
+  .nav-tab:hover { color: var(--text-primary); }
+  .nav-tab.active { background: var(--surface-elevated); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+  .section { display: none; }
+  .section.active { display: block; }
+  .section-title {
+    font-size: 14px; font-weight: 600; color: var(--text-secondary);
+    margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title svg { color: var(--accent); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; transition: all 0.2s;
+  }
+  .card:hover { border-color: var(--border-hover); background: var(--surface-hover); }
+  .card.full { grid-column: 1 / -1; }
+  .card-label {
+    font-size: 11px; color: var(--text-muted); margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .card-value {
+    font-size: 22px; font-weight: 600; color: var(--text-primary);
+    font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+    line-height: 1.1; min-height: 25px;
+  }
+  .card-value.loading { color: var(--text-muted); font-size: 13px; font-weight: 400; }
+  .card-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .card-delta {
+    font-size: 12px; font-weight: 500; margin-top: 6px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .up { color: var(--danger); }
+  .down { color: var(--positive); }
+  .neutral { color: var(--text-muted); }
+  .tag {
+    font-size: 9px; font-weight: 700; padding: 2px 6px;
+    border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .tag-bcv { background: rgba(59,130,246,0.15); color: var(--accent); }
+  .tag-p2p { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .tag-cop { background: rgba(6,182,212,0.15); color: var(--cyan); }
+  .tag-fallback { background: rgba(168,85,247,0.15); color: var(--purple); }
+  .tag-manual { background: rgba(20,184,166,0.15); color: var(--teal); }
+  .input-group { display: flex; flex-direction: column; gap: 4px; }
+  .input-group label { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+  .input-group input, .input-group select {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 14px;
+    color: var(--text-primary); outline: none;
+    font-family: var(--font-sans); font-variant-numeric: tabular-nums; width: 100%;
+  }
+  .input-group input:focus, .input-group select:focus { border-color: var(--accent); }
+  .input-group input:read-only { background: var(--surface-elevated); color: var(--text-muted); }
+  .input-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .result-box {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; margin-top: 10px;
+  }
+  .result-label {
+    font-size: 11px; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;
+  }
+  .result-value {
+    font-size: 24px; font-weight: 600; color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .result-sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .btn {
+    padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-primary);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--border-hover); background: var(--surface-hover); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: var(--danger); }
+  .btn-danger:hover { background: rgba(239,68,68,0.2); }
+  .btn-success { background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.3); color: var(--positive); }
+  .btn-success:hover { background: rgba(34,197,94,0.2); }
+  .btn-warning { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: var(--warning); }
+  .btn-warning:hover { background: rgba(245,158,11,0.2); }
+  .actions-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+  .data-table tr:hover td { background: var(--surface-hover); }
+  .data-table input {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 13px;
+    color: var(--text-primary); font-family: inherit; width: 100%;
+  }
+  .data-table input:focus { border-color: var(--accent); outline: none; }
+  .spread-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 8px; background: var(--bg); }
+  .spread-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .info-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; margin-bottom: 16px;
+    font-size: 13px; color: var(--text-secondary); line-height: 1.7;
+  }
+  .info-box code { font-family: var(--font-mono); font-size: 12px; background: var(--bg); padding: 2px 5px; border-radius: 4px; color: var(--accent); }
+  .error-msg {
+    background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2);
+    color: var(--danger); padding: 10px 14px; border-radius: 8px;
+    font-size: 12px; margin-bottom: 14px; display: none;
+  }
+  .error-msg.visible { display: block; }
+  .warn-msg {
+    background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2);
+    color: var(--warning); padding: 10px 14px; border-radius: 8px;
+    font-size: 12px; margin-bottom: 14px; display: none;
+  }
+  .warn-msg.visible { display: block; }
+  .success-msg {
+    background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.2);
+    color: var(--positive); padding: 10px 14px; border-radius: 8px;
+    font-size: 12px; margin-bottom: 14px; display: none;
+  }
+  .success-msg.visible { display: block; }
+  .footer { text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .source-tag {
+    font-size: 10px; color: var(--text-muted); margin-top: 6px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .source-tag .dot { width: 5px; height: 5px; border-radius: 50%; }
+  .source-tag .dot.api { background: var(--positive); }
+  .source-tag .dot.manual { background: var(--warning); }
+  .source-tag .dot.fallback { background: var(--purple); }
+  .manual-section {
+    background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.15);
+    border-radius: 10px; padding: 14px; margin-bottom: 16px;
+  }
+  .manual-section-title {
+    font-size: 12px; font-weight: 600; color: var(--warning);
+    margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+  }
+  .save-indicator {
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--surface-elevated); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+    font-size: 13px; color: var(--text-secondary);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    display: none; align-items: center; gap: 8px;
+    z-index: 1000;
+  }
+  .save-indicator.visible { display: flex; }
+  @media (max-width: 640px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .card-value { font-size: 20px; }
+    .result-value { font-size: 22px; }
+    .nav-tab { font-size: 12px; padding: 8px 10px; min-width: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="main-header">
+    <h1>📊 Sistema de Gestión - Puerto Ayacucho</h1>
+    <p>Monitor de tasas, calculadora anti-devaluación y gestión de productos</p>
+    <span class="live-badge" id="statusBadge"><span class="pulse" id="statusDot"></span> <span id="statusText">Conectando...</span></span>
+  </div>
+
+  <div class="error-msg" id="errorMsg">No se pudo conectar con algunas fuentes.</div>
+  <div class="warn-msg" id="warnMsg"></div>
+  <div class="success-msg" id="successMsg"></div>
+
+  <div class="actions-row" style="justify-content:center; margin-bottom:20px;">
+    <button class="btn btn-success" onclick="saveAllSettings()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      💾 Guardar todos los ajustes
+    </button>
+    <button class="btn btn-warning" onclick="loadAllSettings()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+      🔄 Restaurar ajustes guardados
+    </button>
+    <button class="btn btn-danger" onclick="clearAllSettings()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+      🗑️ Borrar todo
+    </button>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showSection('monitor')">📡 Monitor en vivo</button>
+    <button class="nav-tab" onclick="showSection('colchon')">🛡️ Colchón anti-devaluación</button>
+    <button class="nav-tab" onclick="showSection('division')">🔄 Tasas de división</button>
+    <button class="nav-tab" onclick="showSection('productos')">🛒 Mis productos</button>
+    <button class="nav-tab" onclick="showSection('historial')">📈 Historial y proyecciones</button>
+  </div>
+
+  <!-- ===================== SECCIÓN 1: MONITOR ===================== -->
+  <div class="section active" id="sec-monitor">
+    <div class="section-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Tasas en tiempo real
+    </div>
+
+    <div class="actions-row">
+      <button class="btn btn-primary" onclick="fetchAll()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Actualizar ahora
+      </button>
+      <button class="btn" id="autoBtn" onclick="toggleAuto()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Auto: OFF
+      </button>
+    </div>
+
+    <!-- Ajustes manuales fallback -->
+    <div class="manual-section">
+      <div class="manual-section-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        Ajustes manuales (si las APIs fallan o prefieres usar tu propia tasa)
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label>Tasa BCV manual (Bs/USD)</label>
+          <input type="number" id="manualBcv" step="0.01" placeholder="Ej: 737.88" oninput="onManualChange()">
+        </div>
+        <div class="input-group">
+          <label>Binance P2P Compra manual (Bs/USDT)</label>
+          <input type="number" id="manualBnbBuy" step="0.01" placeholder="Ej: 865.24" oninput="onManualChange()">
+        </div>
+        <div class="input-group">
+          <label>Binance P2P Venta manual (Bs/USDT)</label>
+          <input type="number" id="manualBnbSell" step="0.01" placeholder="Ej: 864.33" oninput="onManualChange()">
+        </div>
+        <div class="input-group">
+          <label>COP/USD manual</label>
+          <input type="number" id="manualCop" step="0.01" placeholder="Ej: 3200" oninput="onManualChange()">
+        </div>
+      </div>
+      <div style="font-size:11px; color:var(--text-muted);">
+        💡 <strong>Tip:</strong> Si las APIs no cargan (bloqueo CORS), ingresa aquí los valores que ves en tu app de Binance y presiona "Guardar todos los ajustes". Los datos manuales tienen prioridad sobre las APIs.
+      </div>
+    </div>
+
+    <div class="section-title">🏛️ Banco Central de Venezuela</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label"><span class="tag tag-bcv">BCV</span> Dólar oficial</div>
+        <div class="card-value loading" id="mBcvUsd">Cargando...</div>
+        <div class="card-sub">Bs/USD</div>
+        <div class="card-delta neutral" id="mBcvUsdDelta">—</div>
+        <div class="source-tag" id="mBcvUsdSource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><span class="tag tag-bcv">BCV</span> Euro oficial</div>
+        <div class="card-value loading" id="mBcvEur">Cargando...</div>
+        <div class="card-sub">Bs/EUR</div>
+        <div class="card-delta neutral" id="mBcvEurDelta">—</div>
+        <div class="source-tag" id="mBcvEurSource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:20px">💱 Mercado P2P (Cripto)</div>
+    <div class="grid-4">
+      <div class="card">
+        <div class="card-label"><span class="tag tag-p2p">BINANCE</span> USDT Compra</div>
+        <div class="card-value loading" id="mBnbBuy">—</div>
+        <div class="card-sub">Bs/USDT</div>
+        <div class="source-tag" id="mBnbBuySource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><span class="tag tag-p2p">BINANCE</span> USDT Venta</div>
+        <div class="card-value loading" id="mBnbSell">—</div>
+        <div class="card-sub">Bs/USDT</div>
+        <div class="source-tag" id="mBnbSellSource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><span class="tag tag-p2p">BYBIT</span> USDT Compra</div>
+        <div class="card-value loading" id="mBybBuy">—</div>
+        <div class="card-sub">Bs/USDT</div>
+        <div class="source-tag" id="mBybBuySource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><span class="tag tag-p2p">BYBIT</span> USDT Venta</div>
+        <div class="card-value loading" id="mBybSell">—</div>
+        <div class="card-sub">Bs/USDT</div>
+        <div class="source-tag" id="mBybSellSource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label">Promedio Binance P2P</div>
+        <div class="card-value loading" id="mBnbAvg">—</div>
+        <div class="card-sub">Bs/USDT</div>
+        <div class="source-tag" id="mBnbAvgSource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Diferencial BCV vs P2P</div>
+        <div class="card-value loading" id="mDiff">—</div>
+        <div class="card-sub">Brecha cambiaria</div>
+        <div class="spread-bar" id="mSpreadBar"></div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:20px">🇨🇴 Peso Colombiano</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label"><span class="tag tag-cop">COP</span> Tasa actual</div>
+        <div class="card-value loading" id="mCop">Cargando...</div>
+        <div class="card-sub">COP/USD</div>
+        <div class="source-tag" id="mCopSource"><span class="dot api"></span> Fuente: API</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><span class="tag tag-cop">COP</span> Invertido (USD/COP)</div>
+        <div class="card-value loading" id="mCopInv">—</div>
+        <div class="card-sub">USD/COP</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SECCIÓN 2: COLCHÓN ===================== -->
+  <div class="section" id="sec-colchon">
+    <div class="section-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Calculadora de colchón anti-devaluación
+    </div>
+    <div class="info-box">
+      <strong>¿Cómo funciona?</strong> Ingresa la tasa actual, el % de devaluación diaria promedio y los días que quieres proyectar. El sistema calcula con <strong>interés compuesto</strong> cuánto valdrá el dólar al final del período, dándote un colchón porcentual para proteger tus precios.
+    </div>
+
+    <div class="section-title">🏛️ Proyección BCV</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Tasa BCV actual (Bs/USD)</label>
+        <input type="number" id="cBcvTasa" step="0.01" oninput="calcColchonBcv(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>% Devaluación diaria</label>
+        <input type="number" id="cBcvPct" value="0.6" step="0.01" oninput="calcColchonBcv(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>Días a proyectar</label>
+        <input type="number" id="cBcvDias" value="7" min="1" step="1" oninput="calcColchonBcv(); autoSaveDebounced()">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label">Tasa proyectada</div>
+        <div class="card-value" id="cBcvResult">—</div>
+        <div class="card-sub">Bs/USD en <span id="cBcvDiasLabel">7</span> días</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Colchón total</div>
+        <div class="card-value" id="cBcvColchon">—</div>
+        <div class="card-sub">% de protección recomendado</div>
+      </div>
+    </div>
+    <div class="result-box" style="margin-bottom:20px">
+      <div class="result-label">Fórmula aplicada</div>
+      <div class="result-sub" id="cBcvFormula" style="font-family:var(--font-mono);font-size:13px;color:var(--text-secondary)">—</div>
+    </div>
+
+    <div class="section-title">💱 Proyección Binance P2P</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Tasa Binance promedio (Bs/USDT)</label>
+        <input type="number" id="cBnbTasa" step="0.01" oninput="calcColchonBnb(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>% Devaluación diaria P2P</label>
+        <input type="number" id="cBnbPct" value="0.6" step="0.01" oninput="calcColchonBnb(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>Días a proyectar</label>
+        <input type="number" id="cBnbDias" value="7" min="1" step="1" oninput="calcColchonBnb(); autoSaveDebounced()">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label">Tasa proyectada</div>
+        <div class="card-value" id="cBnbResult">—</div>
+        <div class="card-sub">Bs/USDT en <span id="cBnbDiasLabel">7</span> días</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Colchón total</div>
+        <div class="card-value" id="cBnbColchon">—</div>
+        <div class="card-sub">% de protección recomendado</div>
+      </div>
+    </div>
+    <div class="result-box">
+      <div class="result-label">Fórmula aplicada</div>
+      <div class="result-sub" id="cBnbFormula" style="font-family:var(--font-mono);font-size:13px;color:var(--text-secondary)">—</div>
+    </div>
+  </div>
+
+  <!-- ===================== SECCIÓN 3: DIVISIÓN ===================== -->
+  <div class="section" id="sec-division">
+    <div class="section-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+      Tasas de división (COP → Bs)
+    </div>
+    <div class="info-box">
+      <strong>¿Para qué sirve?</strong> Divide el valor del peso colombiano (COP/USD) entre la tasa en bolívares para obtener la <strong>tasa de conversión</strong>. Luego usas esa tasa para convertir precios de tus productos de COP a Bs.<br><br>
+      <strong>Ejemplo:</strong> Si un producto vale <code>3.200 COP</code> y la tasa de división es <code>4,13</code>, entonces el precio en Bs es <code>3.200 ÷ 4,13 = 774 Bs</code>.
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Valor del peso colombiano (COP por 1 USD)</label>
+        <input type="number" id="dCop" value="3200" step="0.01" oninput="calcDivision(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>Tasa BCV con colchón (Bs/USD)</label>
+        <input type="number" id="dBcv" step="0.01" oninput="calcDivision(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>Tasa Binance con colchón (Bs/USDT)</label>
+        <input type="number" id="dBnb" step="0.01" oninput="calcDivision(); autoSaveDebounced()">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label"><span class="tag tag-bcv">BCV</span> Tasa de división</div>
+        <div class="card-value" id="dBcvResult">—</div>
+        <div class="card-sub">COP ÷ Bs (para productos BCV)</div>
+        <div class="result-sub" id="dBcvEjemplo" style="margin-top:8px;font-size:12px;color:var(--text-muted)">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><span class="tag tag-p2p">BINANCE</span> Tasa de división</div>
+        <div class="card-value" id="dBnbResult">—</div>
+        <div class="card-sub">COP ÷ Bs (para productos P2P)</div>
+        <div class="result-sub" id="dBnbEjemplo" style="margin-top:8px;font-size:12px;color:var(--text-muted)">—</div>
+      </div>
+    </div>
+    <div class="info-box" style="margin-top:16px">
+      <strong>💡 Tip:</strong> Estas tasas se usan en la sección "Mis productos". Cuando agregues un producto con precio en COP, el sistema lo convertirá a Bs automáticamente usando la tasa de división que elijas (BCV o Binance).
+    </div>
+  </div>
+
+  <!-- ===================== SECCIÓN 4: PRODUCTOS ===================== -->
+  <div class="section" id="sec-productos">
+    <div class="section-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+      Mis productos
+    </div>
+    <div class="info-box">
+      <strong>Agrega tus productos aquí.</strong> Ingresa el nombre, el costo en pesos colombianos (COP) y el % de ganancia que quieres para ese producto específico. El sistema calculará el precio de venta en bolívares usando la tasa de división seleccionada.
+    </div>
+    <div class="input-row" style="grid-template-columns: 1fr 1fr 1fr auto; align-items:end">
+      <div class="input-group">
+        <label>Nombre del producto</label>
+        <input type="text" id="pNombre" placeholder="Ej: Aceite 1L">
+      </div>
+      <div class="input-group">
+        <label>Costo (COP)</label>
+        <input type="number" id="pCosto" placeholder="3200" min="0" step="1">
+      </div>
+      <div class="input-group">
+        <label>% Ganancia</label>
+        <input type="number" id="pGanancia" placeholder="15" min="0" step="0.1">
+      </div>
+      <button class="btn btn-success" onclick="addProducto()" style="height:40px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Agregar
+      </button>
+    </div>
+    <div class="input-row" style="grid-template-columns: 1fr 1fr; margin-bottom:10px">
+      <div class="input-group">
+        <label>Tasa de división a usar</label>
+        <select id="pTasaTipo" onchange="renderProductos(); autoSaveDebounced()">
+          <option value="bcv">BCV (con colchón)</option>
+          <option value="bnb">Binance P2P (con colchón)</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Tasa de división actual</label>
+        <input type="number" id="pTasaValor" readonly>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="data-table">
+        <thead>
+          <tr><th>Producto</th><th>Costo (COP)</th><th>% Ganancia</th><th>Precio COP</th><th>Precio Bs</th><th></th></tr>
+        </thead>
+        <tbody id="productosTable"></tbody>
+      </table>
+    </div>
+    <div class="actions-row" style="margin-top:14px">
+      <button class="btn btn-danger" onclick="clearProductos()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        Borrar todos
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== SECCIÓN 5: HISTORIAL ===================== -->
+  <div class="section" id="sec-historial">
+    <div class="section-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Historial y proyecciones
+    </div>
+    <div class="info-box">
+      <strong>Datos estimados:</strong> Los valores de "hace 1 semana" y "hace 1 mes" se calculan usando la fórmula inversa del interés compuesto con el % de devaluación diario que configures. Los datos se guardan localmente en tu navegador para mejorar la precisión con el tiempo.
+    </div>
+    <div class="input-row" style="grid-template-columns: 1fr 1fr">
+      <div class="input-group">
+        <label>% Devaluación diaria BCV (para cálculos históricos)</label>
+        <input type="number" id="hBcvPct" value="0.6" step="0.01" oninput="calcHistorial(); autoSaveDebounced()">
+      </div>
+      <div class="input-group">
+        <label>% Devaluación diaria P2P (para cálculos históricos)</label>
+        <input type="number" id="hBnbPct" value="0.6" step="0.01" oninput="calcHistorial(); autoSaveDebounced()">
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:16px">🏛️ BCV - Evolución y proyección</div>
+    <div class="grid-3">
+      <div class="card"><div class="card-label">Hace 1 mes (estimado)</div><div class="card-value" id="hBcv1m">—</div><div class="card-sub">Bs/USD</div></div>
+      <div class="card"><div class="card-label">Hace 1 semana (estimado)</div><div class="card-value" id="hBcv1s">—</div><div class="card-sub">Bs/USD</div></div>
+      <div class="card"><div class="card-label">Ayer (real)</div><div class="card-value" id="hBcvAyer">—</div><div class="card-sub">Bs/USD</div></div>
+      <div class="card" style="border-color:var(--accent)"><div class="card-label">🎯 Hoy (real)</div><div class="card-value" id="hBcvHoy">—</div><div class="card-sub">Bs/USD</div></div>
+      <div class="card"><div class="card-label">Proyección 1 semana</div><div class="card-value" id="hBcvP1s">—</div><div class="card-sub">Bs/USD</div></div>
+      <div class="card"><div class="card-label">Proyección 1 mes</div><div class="card-value" id="hBcvP1m">—</div><div class="card-sub">Bs/USD</div></div>
+    </div>
+
+    <div class="section-title" style="margin-top:20px">💱 Binance P2P - Evolución y proyección</div>
+    <div class="grid-3">
+      <div class="card"><div class="card-label">Hace 1 mes (estimado)</div><div class="card-value" id="hBnb1m">—</div><div class="card-sub">Bs/USDT</div></div>
+      <div class="card"><div class="card-label">Hace 1 semana (estimado)</div><div class="card-value" id="hBnb1s">—</div><div class="card-sub">Bs/USDT</div></div>
+      <div class="card"><div class="card-label">Ayer (real)</div><div class="card-value" id="hBnbAyer">—</div><div class="card-sub">Bs/USDT</div></div>
+      <div class="card" style="border-color:var(--warning)"><div class="card-label">🎯 Hoy (real)</div><div class="card-value" id="hBnbHoy">—</div><div class="card-sub">Bs/USDT</div></div>
+      <div class="card"><div class="card-label">Proyección 1 semana</div><div class="card-value" id="hBnbP1s">—</div><div class="card-sub">Bs/USDT</div></div>
+      <div class="card"><div class="card-label">Proyección 1 mes</div><div class="card-value" id="hBnbP1m">—</div><div class="card-sub">Bs/USDT</div></div>
+    </div>
+
+    <div class="section-title" style="margin-top:20px">📊 Incrementos acumulados</div>
+    <div class="grid-2">
+      <div class="card"><div class="card-label">BCV - Incremento mensual estimado</div><div class="card-value" id="hBcvIncM">—</div><div class="card-sub">% acumulado en 30 días</div></div>
+      <div class="card"><div class="card-label">P2P - Incremento mensual estimado</div><div class="card-value" id="hBnbIncM">—</div><div class="card-sub">% acumulado en 30 días</div></div>
+      <div class="card"><div class="card-label">BCV - Incremento semanal estimado</div><div class="card-value" id="hBcvIncS">—</div><div class="card-sub">% acumulado en 7 días</div></div>
+      <div class="card"><div class="card-label">P2P - Incremento semanal estimado</div><div class="card-value" id="hBnbIncS">—</div><div class="card-sub">% acumulado en 7 días</div></div>
+    </div>
+  </div>
+
+  <div class="footer" id="footer">
+    Actualizado: — · Fuentes: BCV / usdt.com.ve / yadio.io / exchangerate-api.com
+  </div>
+
+  <div class="save-indicator" id="saveIndicator">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--positive)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="saveIndicatorText">Ajustes guardados</span>
+  </div>
+</div>
+
+<script>
+  // ===================== CONFIG =====================
+  const API_BCV = 'https://rates.dolarvzla.com/bcv/current.json';
+  const API_P2P_PRIMARY = 'https://usdt.com.ve/api/rates';
+  const API_P2P_YADIO_STATS_BUY = 'https://yadio.io/market/stats?currency=VES&asset=USDT&side=buy';
+  const API_P2P_YADIO_STATS_SELL = 'https://yadio.io/market/stats?currency=VES&asset=USDT&side=sell';
+  const API_P2P_YADIO_ADS = 'https://yadio.io/market/ads?currency=VES&asset=USDT&side=buy&limit=50';
+  const API_COP = 'https://api.exchangerate-api.com/v4/latest/USD';
+
+  const SETTINGS_KEY = 'vzla_settings_v2';
+  const PRODUCTOS_KEY = 'productos_vzla';
+  const HIST_BCV_KEY = 'hist_bcv';
+  const HIST_BNB_KEY = 'hist_bnb';
+
+  var rates = {
+    bcvUsd: 0, bcvEur: 0, bcvPrev: 0,
+    bnbBuy: 0, bnbSell: 0, bybBuy: 0, bybSell: 0,
+    bnbAvg: 0, cop: 0,
+    p2pSource: '', bcvSource: '', copSource: ''
+  };
+  var autoInterval = null;
+  var isAuto = false;
+  var autoSaveTimer = null;
+
+  // ===================== UTILS =====================
+  function fmt(n, d) {
+    d = d || 2;
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return n.toLocaleString('es-VE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function fmt4(n) { return fmt(n, 4); }
+  function el(id) { return document.getElementById(id); }
+
+  function showMsg(type, msg) {
+    var e = el(type === 'error' ? 'errorMsg' : type === 'warn' ? 'warnMsg' : 'successMsg');
+    if (msg) { e.textContent = msg; e.classList.add('visible'); }
+    else { e.classList.remove('visible'); }
+  }
+
+  function showSaveIndicator(text) {
+    var ind = el('saveIndicator');
+    el('saveIndicatorText').textContent = text || 'Ajustes guardados';
+    ind.classList.add('visible');
+    setTimeout(function() { ind.classList.remove('visible'); }, 2500);
+  }
+
+  // ===================== NAV =====================
+  function showSection(name) {
+    var sections = document.querySelectorAll('.section');
+    for (var i = 0; i < sections.length; i++) sections[i].classList.remove('active');
+    var tabs = document.querySelectorAll('.nav-tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+    el('sec-' + name).classList.add('active');
+    // Find the button that was clicked and add active
+    var allTabs = document.querySelectorAll('.nav-tab');
+    for (var i = 0; i < allTabs.length; i++) {
+      if (allTabs[i].getAttribute('onclick') && allTabs[i].getAttribute('onclick').indexOf("'" + name + "'") !== -1) {
+        allTabs[i].classList.add('active');
+      }
+    }
+    if (name === 'productos') renderProductos();
+    if (name === 'historial') calcHistorial();
+  }
+
+  // ===================== SETTINGS SYSTEM =====================
+  function getSettings() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); }
+    catch(e) { return {}; }
+  }
+
+  function setSettings(obj) {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(obj));
+  }
+
+  function saveAllSettings() {
+    var s = getSettings();
+    // Manual inputs
+    s.manualBcv = el('manualBcv').value;
+    s.manualBnbBuy = el('manualBnbBuy').value;
+    s.manualBnbSell = el('manualBnbSell').value;
+    s.manualCop = el('manualCop').value;
+    // Colchón
+    s.cBcvTasa = el('cBcvTasa').value;
+    s.cBcvPct = el('cBcvPct').value;
+    s.cBcvDias = el('cBcvDias').value;
+    s.cBnbTasa = el('cBnbTasa').value;
+    s.cBnbPct = el('cBnbPct').value;
+    s.cBnbDias = el('cBnbDias').value;
+    // División
+    s.dCop = el('dCop').value;
+    s.dBcv = el('dBcv').value;
+    s.dBnb = el('dBnb').value;
+    // Historial
+    s.hBcvPct = el('hBcvPct').value;
+    s.hBnbPct = el('hBnbPct').value;
+    // Productos
+    s.pTasaTipo = el('pTasaTipo').value;
+    // Current rates (snapshot)
+    s.snapshotBcvUsd = rates.bcvUsd;
+    s.snapshotBnbAvg = rates.bnbAvg;
+    s.snapshotCop = rates.cop;
+    s.snapshotDate = new Date().toISOString();
+
+    setSettings(s);
+    showSaveIndicator('💾 Todos los ajustes guardados');
+  }
+
+  function loadAllSettings() {
+    var s = getSettings();
+    if (!s || Object.keys(s).length === 0) {
+      showSaveIndicator('⚠️ No hay ajustes guardados');
+      return;
+    }
+    // Manual inputs
+    if (s.manualBcv !== undefined) el('manualBcv').value = s.manualBcv;
+    if (s.manualBnbBuy !== undefined) el('manualBnbBuy').value = s.manualBnbBuy;
+    if (s.manualBnbSell !== undefined) el('manualBnbSell').value = s.manualBnbSell;
+    if (s.manualCop !== undefined) el('manualCop').value = s.manualCop;
+    // Colchón
+    if (s.cBcvTasa !== undefined) el('cBcvTasa').value = s.cBcvTasa;
+    if (s.cBcvPct !== undefined) el('cBcvPct').value = s.cBcvPct;
+    if (s.cBcvDias !== undefined) el('cBcvDias').value = s.cBcvDias;
+    if (s.cBnbTasa !== undefined) el('cBnbTasa').value = s.cBnbTasa;
+    if (s.cBnbPct !== undefined) el('cBnbPct').value = s.cBnbPct;
+    if (s.cBnbDias !== undefined) el('cBnbDias').value = s.cBnbDias;
+    // División
+    if (s.dCop !== undefined) el('dCop').value = s.dCop;
+    if (s.dBcv !== undefined) el('dBcv').value = s.dBcv;
+    if (s.dBnb !== undefined) el('dBnb').value = s.dBnb;
+    // Historial
+    if (s.hBcvPct !== undefined) el('hBcvPct').value = s.hBcvPct;
+    if (s.hBnbPct !== undefined) el('hBnbPct').value = s.hBnbPct;
+    // Productos
+    if (s.pTasaTipo !== undefined) el('pTasaTipo').value = s.pTasaTipo;
+
+    // Apply calculations
+    onManualChange();
+    calcColchonBcv();
+    calcColchonBnb();
+    calcDivision();
+    calcHistorial();
+    renderProductos();
+
+    showSaveIndicator('🔄 Ajustes restaurados');
+  }
+
+  function clearAllSettings() {
+    if (!confirm('¿Borrar TODOS los ajustes guardados, productos e historial? Esta acción no se puede deshacer.')) return;
+    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem(PRODUCTOS_KEY);
+    localStorage.removeItem(HIST_BCV_KEY);
+    localStorage.removeItem(HIST_BNB_KEY);
+    // Clear inputs
+    el('manualBcv').value = '';
+    el('manualBnbBuy').value = '';
+    el('manualBnbSell').value = '';
+    el('manualCop').value = '';
+    location.reload();
+  }
+
+  function autoSaveDebounced() {
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(function() {
+      saveAllSettings();
+    }, 2000);
+  }
+
+  // ===================== FETCH BCV =====================
+  async function fetchBCV() {
+    try {
+      const res = await fetch(API_BCV, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      rates.bcvUsd = data.current.usd;
+      rates.bcvEur = data.current.eur;
+      rates.bcvPrev = data.previous.usd;
+      rates.bcvSource = 'dolarvzla.com';
+      saveToHistory('bcv', rates.bcvUsd);
+      return data;
+    } catch (e) { console.error('BCV error:', e); return null; }
+  }
+
+  // ===================== FETCH P2P (multi-fuente) =====================
+  async function fetchP2P() {
+    var manualBuy = parseFloat(el('manualBnbBuy').value);
+    var manualSell = parseFloat(el('manualBnbSell').value);
+
+    // Intento 1: usdt.com.ve (la mejor fuente para Venezuela)
+    try {
+      const res = await fetch(API_P2P_PRIMARY, { cache: 'no-store', mode: 'cors' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const d = json.data;
+      rates.bnbBuy = d.binance.buyRate;
+      rates.bnbSell = d.binance.sellRate;
+      rates.bybBuy = d.bybit.buyRate;
+      rates.bybSell = d.bybit.sellRate;
+      rates.bnbAvg = (rates.bnbBuy + rates.bnbSell) / 2;
+      rates.p2pSource = 'usdt.com.ve';
+      saveToHistory('bnb', rates.bnbAvg);
+      showMsg('warn', '');
+      return { source: 'usdt.com.ve', data: json };
+    } catch (e1) {
+      console.warn('usdt.com.ve falló:', e1);
+
+      // Intento 2: Yadio.io market stats
+      try {
+        const [resBuy, resSell] = await Promise.all([
+          fetch(API_P2P_YADIO_STATS_BUY, { cache: 'no-store', mode: 'cors' }),
+          fetch(API_P2P_YADIO_STATS_SELL, { cache: 'no-store', mode: 'cors' })
+        ]);
+        if (!resBuy.ok || !resSell.ok) throw new Error('HTTP stats');
+        const dataBuy = await resBuy.json();
+        const dataSell = await resSell.json();
+
+        var buyMean = dataBuy.stats && dataBuy.stats.mean ? dataBuy.stats.mean : 0;
+        var sellMean = dataSell.stats && dataSell.stats.mean ? dataSell.stats.mean : 0;
+
+        // If stats don't have VES data, try ads endpoint
+        if (!buyMean || !sellMean) throw new Error('No VES stats');
+
+        rates.bnbBuy = buyMean;
+        rates.bnbSell = sellMean;
+        rates.bybBuy = buyMean; // fallback
+        rates.bybSell = sellMean; // fallback
+        rates.bnbAvg = (buyMean + sellMean) / 2;
+        rates.p2pSource = 'yadio.io (stats)';
+        saveToHistory('bnb', rates.bnbAvg);
+        showMsg('warn', '⚠️ usdt.com.ve no disponible. Usando Yadio.io como fuente alternativa de P2P.');
+        return { source: 'yadio.io', data: { buy: dataBuy, sell: dataSell } };
+      } catch (e2) {
+        console.warn('Yadio stats falló:', e2);
+
+        // Intento 3: Yadio.io market ads (calcular promedio de Binance)
+        try {
+          const resAds = await fetch(API_P2P_YADIO_ADS, { cache: 'no-store', mode: 'cors' });
+          if (!resAds.ok) throw new Error('HTTP ads');
+          const dataAds = await resAds.json();
+
+          var binancePrices = [];
+          if (dataAds.ads && Array.isArray(dataAds.ads)) {
+            for (var i = 0; i < dataAds.ads.length; i++) {
+              var ad = dataAds.ads[i];
+              if (ad.exchange && ad.exchange.indexOf('Binance') !== -1 && ad.price) {
+                binancePrices.push(parseFloat(ad.price));
+              }
+            }
+          }
+
+          if (binancePrices.length > 0) {
+            var sum = 0;
+            for (var i = 0; i < binancePrices.length; i++) sum += binancePrices[i];
+            var avg = sum / binancePrices.length;
+            rates.bnbBuy = avg;
+            rates.bnbSell = avg;
+            rates.bybBuy = avg;
+            rates.bybSell = avg;
+            rates.bnbAvg = avg;
+            rates.p2pSource = 'yadio.io (ads Binance)';
+            saveToHistory('bnb', rates.bnbAvg);
+            showMsg('warn', '⚠️ usdt.com.ve y Yadio stats no disponibles. Usando promedio de anuncios Binance desde Yadio.');
+            return { source: 'yadio.io/ads', data: dataAds };
+          }
+          throw new Error('No Binance ads');
+        } catch (e3) {
+          console.error('Todas las APIs P2P fallaron:', e3);
+
+          // Fallback final: usar datos manuales si existen
+          if (manualBuy > 0 || manualSell > 0) {
+            rates.bnbBuy = manualBuy || manualSell || 0;
+            rates.bnbSell = manualSell || manualBuy || 0;
+            rates.bybBuy = rates.bnbBuy;
+            rates.bybSell = rates.bnbSell;
+            rates.bnbAvg = (rates.bnbBuy + rates.bnbSell) / 2;
+            rates.p2pSource = 'manual';
+            saveToHistory('bnb', rates.bnbAvg);
+            showMsg('warn', '⚠️ Ninguna API P2P disponible. Usando valores manuales ingresados.');
+            return { source: 'manual', data: null };
+          }
+
+          showMsg('warn', '❌ No se pudo cargar datos P2P. Ingresa manualmente la tasa de Binance en "Ajustes manuales" arriba.');
+          return null;
+        }
+      }
+    }
+  }
+
+  // ===================== FETCH COP =====================
+  async function fetchCOP() {
+    try {
+      const res = await fetch(API_COP, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      rates.cop = data.rates.COP;
+      rates.copSource = 'exchangerate-api.com';
+      return data;
+    } catch (e) {
+      console.error('COP error:', e);
+      // Fallback manual
+      var manualCop = parseFloat(el('manualCop').value);
+      if (manualCop > 0) {
+        rates.cop = manualCop;
+        rates.copSource = 'manual';
+        return { manual: true };
+      }
+      return null;
+    }
+  }
+
+  // ===================== FETCH ALL =====================
+  async function fetchAll() {
+    const refreshBtn = document.querySelector('.btn-primary');
+    if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.style.opacity = '0.6'; }
+
+    const [bcvData, p2pData, copData] = await Promise.all([fetchBCV(), fetchP2P(), fetchCOP()]);
+
+    // Apply manual overrides if present
+    var manualBcv = parseFloat(el('manualBcv').value);
+    var manualCop = parseFloat(el('manualCop').value);
+    if (manualBcv > 0) {
+      rates.bcvUsd = manualBcv;
+      rates.bcvSource = 'manual';
+    }
+    if (manualCop > 0 && (!rates.cop || rates.cop <= 0)) {
+      rates.cop = manualCop;
+      rates.copSource = 'manual';
+    }
+
+    const ok = (rates.bcvUsd > 0) || (rates.bnbAvg > 0) || (rates.cop > 0);
+
+    const statusBadge = el('statusBadge');
+    const statusDot = el('statusDot');
+    const statusText = el('statusText');
+
+    if (ok) {
+      if (rates.p2pSource === 'manual' || rates.bcvSource === 'manual') {
+        statusBadge.className = 'live-badge manual';
+        statusDot.className = 'pulse manual';
+        statusText.textContent = 'Modo manual';
+      } else {
+        statusBadge.classList.remove('offline', 'manual');
+        statusDot.classList.remove('offline', 'manual');
+        statusText.textContent = 'En vivo';
+      }
+      showMsg('error', '');
+    } else {
+      statusBadge.classList.add('offline');
+      statusDot.classList.add('offline');
+      statusText.textContent = 'Sin conexión';
+      showMsg('error', 'No se pudo conectar con ninguna fuente. Usa los ajustes manuales.');
+    }
+
+    updateMonitor(bcvData, p2pData, copData);
+    updateColchonInputs();
+    calcColchonBcv();
+    calcColchonBnb();
+    calcDivision();
+    calcHistorial();
+    renderProductos();
+
+    var srcText = [];
+    if (rates.bcvSource) srcText.push(rates.bcvSource);
+    if (rates.p2pSource) srcText.push(rates.p2pSource);
+    if (rates.copSource) srcText.push(rates.copSource);
+    el('footer').innerHTML = 'Actualizado: ' + new Date().toLocaleString('es-VE') +
+      ' · Fuentes: ' + (srcText.join(' / ') || '—');
+
+    if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.style.opacity = '1'; }
+  }
+
+  // ===================== MONITOR =====================
+  function updateMonitor(bcvData, p2pData, copData) {
+    if (bcvData && rates.bcvUsd > 0) {
+      var pctUsd = bcvData.changePercentage ? bcvData.changePercentage.usd : 0;
+      var pctEur = bcvData.changePercentage ? bcvData.changePercentage.eur : 0;
+      setCard('mBcvUsd', rates.bcvUsd, pctUsd, bcvData.previous ? bcvData.previous.date : 'ayer');
+      setCard('mBcvEur', rates.bcvEur, pctEur, bcvData.previous ? bcvData.previous.date : 'ayer');
+      setSourceTag('mBcvUsdSource', rates.bcvSource);
+      setSourceTag('mBcvEurSource', rates.bcvSource);
+    } else if (rates.bcvUsd > 0) {
+      // Manual BCV
+      setValue('mBcvUsd', rates.bcvUsd);
+      setValue('mBcvEur', rates.bcvEur || 0);
+      el('mBcvUsdDelta').textContent = '—';
+      el('mBcvUsdDelta').className = 'card-delta neutral';
+      el('mBcvEurDelta').textContent = '—';
+      el('mBcvEurDelta').className = 'card-delta neutral';
+      setSourceTag('mBcvUsdSource', rates.bcvSource);
+      setSourceTag('mBcvEurSource', rates.bcvSource);
+    }
+
+    if (p2pData || rates.p2pSource === 'manual') {
+      setValue('mBnbBuy', rates.bnbBuy);
+      setValue('mBnbSell', rates.bnbSell);
+      setValue('mBybBuy', rates.bybBuy);
+      setValue('mBybSell', rates.bybSell);
+      setValue('mBnbAvg', rates.bnbAvg);
+      setSourceTag('mBnbBuySource', rates.p2pSource);
+      setSourceTag('mBnbSellSource', rates.p2pSource);
+      setSourceTag('mBybBuySource', rates.p2pSource);
+      setSourceTag('mBybSellSource', rates.p2pSource);
+      setSourceTag('mBnbAvgSource', rates.p2pSource);
+
+      if (rates.p2pSource && rates.p2pSource.indexOf('yadio') !== -1) {
+        var tags = document.querySelectorAll('#sec-monitor .tag-p2p');
+        for (var i = 0; i < tags.length; i++) {
+          tags[i].textContent = 'P2P';
+          tags[i].className = 'tag tag-fallback';
+        }
+      }
+
+      if (rates.bcvUsd > 0 && rates.bnbAvg > 0) {
+        var diff = ((rates.bnbAvg - rates.bcvUsd) / rates.bcvUsd) * 100;
+        el('mDiff').textContent = fmt(diff) + '%';
+        el('mDiff').className = 'card-value';
+        var bar = el('mSpreadBar');
+        var color = diff > 20 ? 'var(--danger)' : diff > 10 ? 'var(--warning)' : 'var(--positive)';
+        bar.innerHTML = '<div class="spread-fill" style="width:' + Math.min(Math.abs(diff)*2, 100) + '%;background:' + color + '"></div>';
+      }
+    }
+
+    if (copData || rates.cop > 0) {
+      setValue('mCop', rates.cop);
+      setValue('mCopInv', rates.cop > 0 ? 1 / rates.cop : 0);
+      setSourceTag('mCopSource', rates.copSource);
+    }
+  }
+
+  function setSourceTag(id, source) {
+    var el_ = el(id);
+    if (!el_) return;
+    var isManual = source === 'manual';
+    var isFallback = source && (source.indexOf('yadio') !== -1 || source.indexOf('fallback') !== -1);
+    var dotClass = isManual ? 'manual' : isFallback ? 'fallback' : 'api';
+    var text = isManual ? 'Manual' : isFallback ? 'Fallback' : 'API';
+    el_.innerHTML = '<span class="dot ' + dotClass + '"></span> Fuente: ' + text + (source && source !== 'manual' && source !== 'API' ? ' (' + source + ')' : '');
+  }
+
+  function setCard(idVal, val, pct, prevDate) {
+    var vEl = el(idVal);
+    var dEl = el(idVal + 'Delta');
+    vEl.classList.remove('loading');
+    vEl.textContent = fmt(val);
+    if (dEl) {
+      var sign = pct >= 0 ? '▲' : '▼';
+      dEl.textContent = sign + ' ' + fmt(Math.abs(pct)) + '% vs ' + (prevDate || 'ayer');
+      dEl.className = 'card-delta ' + (pct >= 0 ? 'up' : 'down');
+    }
+  }
+  function setValue(id, val) {
+    var el_ = el(id);
+    el_.classList.remove('loading');
+    el_.textContent = fmt(val);
+  }
+
+  function onManualChange() {
+    // When manual inputs change, recalculate everything using current rates + overrides
+    fetchAll();
+  }
+
+  // ===================== COLCHÓN =====================
+  function updateColchonInputs() {
+    // Only auto-fill if the field is empty or was auto-filled before
+    var bcvTasa = el('cBcvTasa');
+    var bnbTasa = el('cBnbTasa');
+    if (rates.bcvUsd > 0 && (!bcvTasa.value || bcvTasa.dataset.auto === 'true')) {
+      bcvTasa.value = rates.bcvUsd;
+      bcvTasa.dataset.auto = 'true';
+    }
+    if (rates.bnbAvg > 0 && (!bnbTasa.value || bnbTasa.dataset.auto === 'true')) {
+      bnbTasa.value = rates.bnbAvg;
+      bnbTasa.dataset.auto = 'true';
+    }
+  }
+
+  function calcColchonBcv() {
+    var tasa = parseFloat(el('cBcvTasa').value) || 0;
+    var pct = parseFloat(el('cBcvPct').value) || 0;
+    var dias = parseInt(el('cBcvDias').value) || 7;
+    if (!tasa || !pct) { el('cBcvResult').textContent = '—'; el('cBcvColchon').textContent = '—'; el('cBcvFormula').textContent = '—'; return; }
+    var factor = Math.pow(1 + pct/100, dias);
+    var proyectada = tasa * factor;
+    var colchon = (factor - 1) * 100;
+    el('cBcvResult').textContent = fmt(proyectada);
+    el('cBcvColchon').textContent = fmt(colchon) + '%';
+    el('cBcvDiasLabel').textContent = dias;
+    el('cBcvFormula').innerHTML = fmt(tasa) + ' &times; (1 + ' + (pct/100) + ')<sup>' + dias + '</sup> = ' + fmt(proyectada) + ' <span style="color:var(--text-muted)">→ Colchon: ' + fmt(colchon) + '%</span>';
+  }
+
+  function calcColchonBnb() {
+    var tasa = parseFloat(el('cBnbTasa').value) || 0;
+    var pct = parseFloat(el('cBnbPct').value) || 0;
+    var dias = parseInt(el('cBnbDias').value) || 7;
+    if (!tasa || !pct) { el('cBnbResult').textContent = '—'; el('cBnbColchon').textContent = '—'; el('cBnbFormula').textContent = '—'; return; }
+    var factor = Math.pow(1 + pct/100, dias);
+    var proyectada = tasa * factor;
+    var colchon = (factor - 1) * 100;
+    el('cBnbResult').textContent = fmt(proyectada);
+    el('cBnbColchon').textContent = fmt(colchon) + '%';
+    el('cBnbDiasLabel').textContent = dias;
+    el('cBnbFormula').innerHTML = fmt(tasa) + ' &times; (1 + ' + (pct/100) + ')<sup>' + dias + '</sup> = ' + fmt(proyectada) + ' <span style="color:var(--text-muted)">→ Colchon: ' + fmt(colchon) + '%</span>';
+  }
+
+  // ===================== DIVISIÓN =====================
+  function calcDivision() {
+    var cop = parseFloat(el('dCop').value) || 0;
+    var bcv = parseFloat(el('dBcv').value) || 0;
+    var bnb = parseFloat(el('dBnb').value) || 0;
+
+    if (cop && bcv) {
+      var tasaBcv = cop / bcv;
+      el('dBcvResult').textContent = fmt4(tasaBcv);
+      el('dBcvEjemplo').innerHTML = 'Ej: 3.200 COP ÷ ' + fmt4(tasaBcv) + ' = <strong>' + fmt(3200/tasaBcv) + ' Bs</strong>';
+    } else {
+      el('dBcvResult').textContent = '—';
+      el('dBcvEjemplo').textContent = '—';
+    }
+
+    if (cop && bnb) {
+      var tasaBnb = cop / bnb;
+      el('dBnbResult').textContent = fmt4(tasaBnb);
+      el('dBnbEjemplo').innerHTML = 'Ej: 3.200 COP ÷ ' + fmt4(tasaBnb) + ' = <strong>' + fmt(3200/tasaBnb) + ' Bs</strong>';
+    } else {
+      el('dBnbResult').textContent = '—';
+      el('dBnbEjemplo').textContent = '—';
+    }
+  }
+
+  // ===================== PRODUCTOS =====================
+  function getProductos() {
+    try { return JSON.parse(localStorage.getItem(PRODUCTOS_KEY) || '[]'); }
+    catch(e) { return []; }
+  }
+  function saveProductos(list) {
+    localStorage.setItem(PRODUCTOS_KEY, JSON.stringify(list));
+  }
+
+  function addProducto() {
+    var nombre = el('pNombre').value.trim();
+    var costo = parseFloat(el('pCosto').value) || 0;
+    var ganancia = parseFloat(el('pGanancia').value) || 0;
+    if (!nombre || !costo) { alert('Ingresa nombre y costo del producto'); return; }
+    var list = getProductos();
+    list.push({ id: Date.now(), nombre: nombre, costo: costo, ganancia: ganancia });
+    saveProductos(list);
+    el('pNombre').value = ''; el('pCosto').value = ''; el('pGanancia').value = '';
+    renderProductos();
+    autoSaveDebounced();
+  }
+
+  function updateProducto(id, field, value) {
+    var list = getProductos();
+    var p = null;
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) { p = list[i]; break; } }
+    if (!p) return;
+    if (field === 'nombre') p.nombre = value;
+    if (field === 'costo') p.costo = parseFloat(value) || 0;
+    if (field === 'ganancia') p.ganancia = parseFloat(value) || 0;
+    saveProductos(list);
+    renderProductos();
+    autoSaveDebounced();
+  }
+
+  function deleteProducto(id) {
+    var list = [];
+    var all = getProductos();
+    for (var i = 0; i < all.length; i++) { if (all[i].id !== id) list.push(all[i]); }
+    saveProductos(list);
+    renderProductos();
+    autoSaveDebounced();
+  }
+
+  function clearProductos() {
+    if (!confirm('¿Borrar todos los productos?')) return;
+    saveProductos([]);
+    renderProductos();
+    autoSaveDebounced();
+  }
+
+  function renderProductos() {
+    var list = getProductos();
+    var tbody = el('productosTable');
+    var tipo = el('pTasaTipo').value;
+    var tasaDiv = 0;
+
+    if (tipo === 'bcv') {
+      var bcvColchon = parseFloat(el('cBcvResult').textContent.replace(/\./g, '').replace(',', '.')) || rates.bcvUsd;
+      var cop = parseFloat(el('dCop').value) || 3200;
+      tasaDiv = cop / bcvColchon;
+      el('pTasaValor').value = fmt4(tasaDiv);
+    } else {
+      var bnbColchon = parseFloat(el('cBnbResult').textContent.replace(/\./g, '').replace(',', '.')) || rates.bnbAvg;
+      var cop = parseFloat(el('dCop').value) || 3200;
+      tasaDiv = cop / bnbColchon;
+      el('pTasaValor').value = fmt4(tasaDiv);
+    }
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px">No hay productos. Agrega uno arriba.</td></tr>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      var precioCop = p.costo * (1 + p.ganancia/100);
+      var precioBs = tasaDiv > 0 ? precioCop / tasaDiv : 0;
+      html += '<tr>' +
+        '<td><input type="text" value="' + escapeHtml(p.nombre) + '" onchange="updateProducto(' + p.id + ', ' + "'" + 'nombre' + "'" + ', this.value)"></td>' +
+        '<td><input type="number" value="' + p.costo + '" min="0" onchange="updateProducto(' + p.id + ', ' + "'" + 'costo' + "'" + ', this.value)"></td>' +
+        '<td><input type="number" value="' + p.ganancia + '" min="0" step="0.1" onchange="updateProducto(' + p.id + ', ' + "'" + 'ganancia' + "'" + ', this.value)"></td>' +
+        '<td>' + fmt(precioCop) + '</td>' +
+        '<td><strong style="color:var(--text-primary)">' + fmt(precioBs) + '</strong></td>' +
+        '<td><button class="btn btn-danger" style="padding:4px 8px;font-size:11px" onclick="deleteProducto(' + p.id + ')">✕</button></td>' +
+      '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // ===================== HISTORIAL =====================
+  function saveToHistory(key, value) {
+    try {
+      var histKey = key === 'bcv' ? HIST_BCV_KEY : HIST_BNB_KEY;
+      var hist = JSON.parse(localStorage.getItem(histKey) || '[]');
+      hist.push({ date: new Date().toISOString(), value: value });
+      if (hist.length > 100) hist.shift();
+      localStorage.setItem(histKey, JSON.stringify(hist));
+    } catch(e) {}
+  }
+
+  function calcHistorial() {
+    var bcvPct = parseFloat(el('hBcvPct').value) || 0.6;
+    var bnbPct = parseFloat(el('hBnbPct').value) || 0.6;
+
+    if (rates.bcvUsd > 0) {
+      el('hBcvHoy').textContent = fmt(rates.bcvUsd);
+      el('hBcvAyer').textContent = rates.bcvPrev > 0 ? fmt(rates.bcvPrev) : fmt(rates.bcvUsd / Math.pow(1+bcvPct/100, 1)) + '*';
+      el('hBcv1s').textContent = fmt(rates.bcvUsd / Math.pow(1+bcvPct/100, 7)) + '*';
+      el('hBcv1m').textContent = fmt(rates.bcvUsd / Math.pow(1+bcvPct/100, 30)) + '*';
+      el('hBcvP1s').textContent = fmt(rates.bcvUsd * Math.pow(1+bcvPct/100, 7));
+      el('hBcvP1m').textContent = fmt(rates.bcvUsd * Math.pow(1+bcvPct/100, 30));
+      el('hBcvIncS').textContent = fmt((Math.pow(1+bcvPct/100, 7)-1)*100) + '%';
+      el('hBcvIncM').textContent = fmt((Math.pow(1+bcvPct/100, 30)-1)*100) + '%';
+    }
+    if (rates.bnbAvg > 0) {
+      el('hBnbHoy').textContent = fmt(rates.bnbAvg);
+      el('hBnbAyer').textContent = fmt(rates.bnbAvg / Math.pow(1+bnbPct/100, 1)) + '*';
+      el('hBnb1s').textContent = fmt(rates.bnbAvg / Math.pow(1+bnbPct/100, 7)) + '*';
+      el('hBnb1m').textContent = fmt(rates.bnbAvg / Math.pow(1+bnbPct/100, 30)) + '*';
+      el('hBnbP1s').textContent = fmt(rates.bnbAvg * Math.pow(1+bnbPct/100, 7));
+      el('hBnbP1m').textContent = fmt(rates.bnbAvg * Math.pow(1+bnbPct/100, 30));
+      el('hBnbIncS').textContent = fmt((Math.pow(1+bnbPct/100, 7)-1)*100) + '%';
+      el('hBnbIncM').textContent = fmt((Math.pow(1+bnbPct/100, 30)-1)*100) + '%';
+    }
+  }
+
+  // ===================== AUTO =====================
+  function toggleAuto() {
+    var btn = el('autoBtn');
+    if (isAuto) {
+      clearInterval(autoInterval);
+      isAuto = false;
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Auto: OFF';
+    } else {
+      fetchAll();
+      autoInterval = setInterval(fetchAll, 60000);
+      isAuto = true;
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Auto: ON';
+    }
+  }
+
+  // ===================== INIT =====================
+  window.addEventListener('DOMContentLoaded', function() {
+    loadAllSettings();
+    fetchAll();
+  });
+</script>
+</body>
+</html>
